@@ -1,0 +1,7 @@
+openssl req -x509 -new -sha256 ^
+-key certificates\ca.key ^
+-out certificates\ca.crt ^
+-days 3650 ^
+-subj "/CN=TLS Demo CA" ^
+-addext "basicConstraints=critical,CA:TRUE" ^
+-addext "keyUsage=critical,keyCertSign,cRLSign"
