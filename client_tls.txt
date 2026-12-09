@@ -1,0 +1,152 @@
+#define _CRT_SECURE_NO_WARNINGS 
+#include "client_tls.h"
+
+static int get_openssl_tls_version(int selection)
+{
+    switch (selection)
+    {
+    case TLS_VERSION_10:
+        return TLS1_VERSION;
+
+    case TLS_VERSION_11:
+        return TLS1_1_VERSION;
+
+    case TLS_VERSION_12:
+        return TLS1_2_VERSION;
+
+    case TLS_VERSION_13:
+        return TLS1_3_VERSION;
+
+    default:
+        return 0;
+    }
+}
+
+int client_select_tls_versions(
+    int* minimum,
+    int* maximum
+)
+{
+    int min_selection;
+    int max_selection;
+
+    printf("\n========== AVAILABLE TLS VERSIONS ==========\n");
+
+    printf("1. TLS 1.0 (Legacy)\n");
+    printf("2. TLS 1.1 (Legacy)\n");
+    printf("3. TLS 1.2\n");
+    printf("4. TLS 1.3\n");
+
+    printf("\nSelect minimum TLS version: ");
+
+    if (scanf("%d", &min_selection) != 1)
+    {
+        return 0;
+    }
+
+    printf("Select maximum TLS version: ");
+
+    if (scanf("%d", &max_selection) != 1)
+    {
+        return 0;
+    }
+
+    /*After the last successful scanf(), 
+    consume the remaining characters through the newline:
+    */
+    int ch;
+
+    while ((ch = getchar()) != '\n' && ch != EOF)
+    {
+        /* Discard remaining input */
+    }
+
+    if (min_selection < 1 || min_selection > 4 ||
+        max_selection < 1 || max_selection > 4)
+    {
+        printf("Invalid TLS version selection.\n");
+        return 0;
+    }
+
+    if (min_selection > max_selection)
+    {
+        printf("Minimum cannot exceed maximum.\n");
+        return 0;
+    }
+
+    *minimum = get_openssl_tls_version(min_selection);
+
+    *maximum = get_openssl_tls_version(max_selection);
+
+    return 1;
+}
+
+SSL_CTX* client_create_tls_context(void)
+{
+    SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());
+
+    if (ctx == NULL)
+    {
+        print_openssl_error("Client SSL_CTX creation failed");
+        return NULL;
+    }
+
+    return ctx;
+}
+
+int client_configure_tls_context(
+    SSL_CTX* ctx,
+    int minimum,
+    int maximum
+)
+{
+    if (SSL_CTX_set_min_proto_version(ctx, minimum) != 1)
+    {
+        print_openssl_error("Client minimum TLS configuration failed");
+        return 0;
+    }
+
+    if (SSL_CTX_set_max_proto_version(ctx, maximum) != 1)
+    {
+        print_openssl_error("Client maximum TLS configuration failed");
+        return 0;
+    }
+
+    /*
+       Require server certificate verification.
+    */
+
+    SSL_CTX_set_verify(
+        ctx,
+        SSL_VERIFY_PEER,
+        NULL
+    );
+
+    /*
+       Load trusted CA certificate.
+    */
+
+    if (SSL_CTX_load_verify_locations(
+        ctx,
+        CA_FILE,
+        NULL
+    ) != 1)
+    {
+        print_openssl_error("Loading CA certificate failed");
+        return 0;
+    }
+
+    printf("\n========== CLIENT TLS CONFIGURATION ==========\n");
+
+    printf("Minimum TLS: %s\n",
+        tls_version_name(
+            SSL_CTX_get_min_proto_version(ctx)
+        ));
+
+    printf("Maximum TLS: %s\n",
+        tls_version_name(
+            SSL_CTX_get_max_proto_version(ctx)
+        ));
+
+    return 1;
+}
