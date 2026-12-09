@@ -150,3 +150,49 @@ int client_configure_tls_context(
 
     return 1;
 }
+
+
+--------------
+Enable detailed TLS message tracing
+BIO *trace_bio = BIO_new_fp(stdout, BIO_NOCLOSE);
+
+SSL_CTX_set_msg_callback(ctx, SSL_trace);
+
+SSL_CTX_set_msg_callback_arg(ctx, trace_bio);
+
+SSL_CTX_set_info_callback(ctx, info_callback);
+
+Here:
+- SSL_trace() decodes TLS protocol messages.
+- trace_bio directs the diagnostic output to your terminal.
+- info_callback() prints handshake state changes.
+Make sure trace_bio remains valid until the SSL context is no longer using it. Free it afterward
+For your client:
+if (SSL_connect(ssl) <= 0) {
+    ERR_print_errors_fp(stderr);
+    return 1;
+}
+
+printf("\nTLS handshake successful!\n");
+printf("Negotiated version: %s\n",
+       SSL_get_version(ssl));
+
+printf("Cipher: %s\n",
+       SSL_get_cipher(ssl));
+
+
+For your server:
+if (SSL_accept(ssl) <= 0) {
+    ERR_print_errors_fp(stderr);
+    return 1;
+}
+
+printf("\nTLS handshake successful!\n");
+printf("Negotiated version: %s\n",
+       SSL_get_version(ssl));
+
+printf("Cipher: %s\n",
+       SSL_get_cipher(ssl));
+
+
+The tracing callbacks will automatically print messages while SSL_connect() and SSL_accept() perform the handshake.
