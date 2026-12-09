@@ -5,3 +5,60 @@ openssl req -x509 -new -sha256 ^
 -subj "/CN=TLS Demo CA" ^
 -addext "basicConstraints=critical,CA:TRUE" ^
 -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+Step 1: Create the CA private key and certificate
+Run from your project directory:
+openssl genrsa -out certificates\ca.key 3072
+
+
+Then:
+openssl req -x509 -new -sha256 ^
+-key certificates\ca.key ^
+-out certificates\ca.crt ^
+-days 3650 ^
+-subj "/CN=TLS Demo CA" ^
+-addext "basicConstraints=critical,CA:TRUE" ^
+-addext "keyUsage=critical,keyCertSign,cRLSign"
+
+
+Step 2: Create server private key
+openssl genrsa -out certificates\server.key 3072
+
+
+Step 3: Create certificate signing request
+openssl req -new ^
+-key certificates\server.key ^
+-out certificates\server.csr ^
+-subj "/CN=localhost"
+
+
+Step 4: Create certificates/server.ext
+
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+
+
+
+Step 5: Sign the server certificate
+openssl x509 -req ^
+-in certificates\server.csr ^
+-CA certificates\ca.crt ^
+-CAkey certificates\ca.key ^
+-CAcreateserial ^
+-out certificates\server.crt ^
+-days 825 ^
+-sha256 ^
+-extfile certificates\server.ext
+
+
+Now verify the certificate:
+openssl verify -CAfile certificates\ca.crt certificates\server.crt
+
+
+Expected output:
+certificates/server.crt: OK
+
+
+Do not distribute ca.key or server.key as ordinary public files. They are private cryptographic mater
